@@ -1,0 +1,26 @@
+# Core dependencies
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+pydantic==2.5.0
+python-multipart==0.0.6
+
+# PDF processing
+pypdf2==3.0.1
+pymupdf==1.23.8
+
+# Vector store and embeddings
+chromadb==0.4.18
+sentence-transformers==2.2.2
+
+# BM25
+rank-bm25==0.2.2
+
+# Ollama client
+ollama==0.1.6
+
+# Streamlit UI
+streamlit==1.28.2
+
+# Utilities
+python-dotenv==1.0.0
+aiofiles==23.2.1
