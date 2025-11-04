@@ -2,11 +2,10 @@
 FastAPI backend for scientific paper PDF summarizer.
 Provides endpoints for PDF upload, querying, and answer generation.
 """
-from fastapi import FastAPI, UploadFile, File, HTTPException, Form
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List
 import os
 import shutil
 from datetime import datetime
@@ -61,7 +60,7 @@ class QueryResponse(BaseModel):
 async def startup_event():
     """Initialize the application on startup."""
     retriever.create_collection()
-    
+
     # Check if Ollama model is available
     if not llm.check_model_available():
         print(f"Warning: Model {llm.model} not available in Ollama. Please pull it first:")
@@ -89,48 +88,48 @@ async def root():
 async def upload_pdfs(files: List[UploadFile] = File(...)):
     """
     Upload PDF files for processing.
-    
+
     Args:
         files: List of PDF files (1-10)
-        
+
     Returns:
         Processing status and statistics
     """
     if len(files) > 10:
         raise HTTPException(status_code=400, detail="Maximum 10 PDFs allowed")
-    
+
     if len(files) < 1:
         raise HTTPException(status_code=400, detail="At least 1 PDF required")
-    
+
     processed_files = []
     total_chunks = 0
-    
+
     for file in files:
         if not file.filename.endswith('.pdf'):
             raise HTTPException(
                 status_code=400,
                 detail=f"File {file.filename} is not a PDF"
             )
-        
+
         # Save uploaded file
         file_path = os.path.join(UPLOAD_DIR, file.filename)
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-        
+
         # Process PDF
         title = file.filename.replace('.pdf', '')
         chunks = pdf_processor.process_pdf(file_path, title)
-        
+
         # Add to retriever
         retriever.add_documents(chunks)
-        
+
         processed_files.append({
             'filename': file.filename,
             'chunks': len(chunks),
             'title': title
         })
         total_chunks += len(chunks)
-    
+
     return {
         'status': 'success',
         'files_processed': len(files),
@@ -143,10 +142,10 @@ async def upload_pdfs(files: List[UploadFile] = File(...)):
 async def query_documents(request: QueryRequest):
     """
     Query documents and generate answer.
-    
+
     Args:
         request: Query request with question and parameters
-        
+
     Returns:
         Generated answer with sources
     """
@@ -155,7 +154,7 @@ async def query_documents(request: QueryRequest):
         query=request.query,
         top_k=request.top_k
     )
-    
+
     if not results:
         answer = "Kann ich nicht belegen. Keine relevanten Dokumente gefunden."
         sources = []
@@ -165,7 +164,7 @@ async def query_documents(request: QueryRequest):
             query=request.query,
             context_chunks=results
         )
-        
+
         # Format sources
         sources = [
             {
@@ -176,7 +175,7 @@ async def query_documents(request: QueryRequest):
             }
             for r in results
         ]
-    
+
     # Add to conversation history
     timestamp = datetime.now().isoformat()
     conversation_entry = {
@@ -186,7 +185,7 @@ async def query_documents(request: QueryRequest):
         'timestamp': timestamp
     }
     conversation_history.append(conversation_entry)
-    
+
     return QueryResponse(
         answer=answer,
         sources=sources,
@@ -207,7 +206,7 @@ async def list_documents():
                     'size': os.path.getsize(file_path),
                     'title': filename.replace('.pdf', '')
                 })
-    
+
     return {
         'documents': files,
         'count': len(files)
@@ -220,15 +219,15 @@ async def clear_documents():
     # Clear vector store
     retriever.clear_collection()
     retriever.create_collection()
-    
+
     # Clear uploaded files
     if os.path.exists(UPLOAD_DIR):
         shutil.rmtree(UPLOAD_DIR)
         os.makedirs(UPLOAD_DIR)
-    
+
     # Clear conversation history
     conversation_history.clear()
-    
+
     return {'status': 'success', 'message': 'All documents cleared'}
 
 
@@ -236,7 +235,7 @@ async def clear_documents():
 async def export_conversation():
     """
     Export conversation history as Markdown.
-    
+
     Returns:
         Markdown formatted conversation log
     """
@@ -245,26 +244,26 @@ async def export_conversation():
             'markdown': '# Conversation History\n\nNo conversations yet.',
             'count': 0
         }
-    
+
     markdown = "# Scientific Paper PDF Summarizer - Conversation Log\n\n"
     markdown += f"Exported: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
     markdown += "---\n\n"
-    
+
     for i, entry in enumerate(conversation_history, 1):
         markdown += f"## Query {i}\n\n"
         markdown += f"**Time:** {entry['timestamp']}\n\n"
         markdown += f"**Question:** {entry['query']}\n\n"
         markdown += f"**Answer:** {entry['answer']}\n\n"
-        
+
         if entry['sources']:
             markdown += "**Sources:**\n\n"
             for j, source in enumerate(entry['sources'], 1):
                 markdown += f"{j}. [{source['title']}, Seite {source['page']}] "
                 markdown += f"(Relevance: {source['relevance_score']})\n"
                 markdown += f"   > {source['text_preview']}\n\n"
-        
+
         markdown += "---\n\n"
-    
+
     return {
         'markdown': markdown,
         'count': len(conversation_history)
@@ -275,7 +274,7 @@ async def export_conversation():
 async def health_check():
     """Health check endpoint."""
     ollama_status = llm.check_model_available()
-    
+
     return {
         'status': 'healthy',
         'ollama_available': ollama_status,
